@@ -25,7 +25,6 @@ export {
 
 
   storage,
-
   app as firebaseApp
 };
 

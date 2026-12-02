@@ -1,4 +1,4 @@
-import { required } from './env';
+import { required, accountUrl, basePath } from './env';
 const endpoint = (method: string) => `https://identitytoolkit.googleapis.com/v1/accounts:${method}?key=${required('NEXT_PUBLIC_FIREBASE_API_KEY')}`;
 async function call(method: string, payload: any) {
   const response = await fetch(endpoint(method), { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal:AbortSignal.timeout(10000) });
@@ -10,6 +10,26 @@ async function call(method: string, payload: any) {
   }
   return data;
 }
+
+export async function signInWithProviderAccessToken(providerId: string, accessToken: string) {
+  // The original subscription-site actively enabled Google on its login page.
+  // Keep this allowlist explicit; add providers only when their Firebase provider
+  // is enabled and their token exchange has been implemented and tested.
+  if (providerId !== 'google.com') {
+    throw Object.assign(new Error('This sign-in provider is not enabled.'), { code: 'PROVIDER_NOT_ENABLED' });
+  }
+  if (typeof accessToken !== 'string' || accessToken.length < 20 || accessToken.length > 8192) {
+    throw Object.assign(new Error('Invalid provider credential.'), { code: 'INVALID_PROVIDER_CREDENTIAL' });
+  }
+  const requestUri = `${accountUrl()}${basePath}/auth/signin`;
+  return call('signInWithIdp', {
+    postBody: `access_token=${encodeURIComponent(accessToken)}&providerId=${encodeURIComponent(providerId)}`,
+    requestUri,
+    returnIdpCredential: true,
+    returnSecureToken: true
+  });
+}
+
 export const signUp = (email:string,password:string) => call('signUp',{email,password,returnSecureToken:true});
 export const signIn = (email:string,password:string) => call('signInWithPassword',{email,password,returnSecureToken:true});
 export const resetPassword = (email:string) => call('sendOobCode',{requestType:'PASSWORD_RESET',email});
