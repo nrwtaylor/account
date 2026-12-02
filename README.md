@@ -53,3 +53,13 @@ The Greywolf adapter must be implemented against its real contract. Generate eac
 
 ## Source and migration
 The original uploaded ZIP remains unchanged. Migration preserves Firebase UIDs, user documents, Stripe customer IDs and existing subscription records. See `docs/MIGRATION.md` before cutover.
+
+## Third-party sign-in
+
+Account supports server-side OAuth sign-in for Google, Facebook, Twitter/X and GitHub. Configure the corresponding client ID and secret in the server environment; only providers with both values configured are shown on the sign-in and sign-up pages. Register this callback URL with each provider:
+
+`https://YOUR_ACCOUNT_HOST/account/api/auth/provider/callback`
+
+The OAuth callback exchanges provider codes on the server, signs the identity into the existing Firebase Authentication project using the Firebase Identity Toolkit REST API, verifies the resulting Firebase ID token with Firebase Admin, and creates the same Redis-backed opaque Account session used by password sign-in. Provider access tokens and Firebase ID tokens are not returned to the browser. The popup sends only the opaque Account session handle to the opener using a same-origin `postMessage`.
+
+Required server environment variables (configure only the providers you enable): `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET`, `TWITTER_API_KEY` / `TWITTER_API_SECRET`, and `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`. Twitter uses its OAuth 1.0a flow; the other providers use OAuth 2.0 authorization-code flows. Ensure the Account callback hostname is added to Firebase Authentication's authorized domains and that each provider's OAuth callback URL matches exactly.
