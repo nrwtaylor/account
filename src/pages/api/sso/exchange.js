@@ -1,25 +1,21 @@
-import {enforceRateLimit} from '../../../server/rateLimit';
-import { consumeAuthorizationCode } from '../../../server/authorizationCode';
-import { getApplication, validCallback, verifyClientSecret } from '../../../server/apps';
-import { evaluateEntitlement } from '../../../server/entitlements';
-const {validateAuthorizationRecord}=require('../../../server/ssoPolicy.cjs');
-import { greywolf } from '../../../server/greywolf';
-import { getFirestore } from 'firebase-admin/firestore';
-export default async function handler(req,res) {
- if(req.method!=='POST') return res.status(405).end();
- if(!await enforceRateLimit(req,'sso-exchange',60,60))return res.status(429).json({error:'rate_limited'});
- try {
-  const {code,applicationId,redirectUri}=req.body||{};
-  const app=await getApplication(applicationId);
-  const secret=(req.headers.authorization||'').replace(/^Bearer /,'');
-  if(!app||!app.enabled||!app.clientSecretHash||!verifyClientSecret(secret,app.clientSecretHash)||!validCallback(app,redirectUri))
-   return res.status(401).json({error:'invalid_client'});
-  const record=await consumeAuthorizationCode(code);
-  const codeCheck=validateAuthorizationRecord(record,{applicationId,redirectUri});
-  if(!codeCheck.valid) return res.status(400).json({error:codeCheck.reason});
-  const access=await evaluateEntitlement(record.uid,applicationId);
-  if(!access.allowed) return res.status(403).json({error:'entitlement_revoked'});
-  const issued=await greywolf.issue({firebaseUid:record.uid,applicationId,email:record.email,entitlements:access.grants});
-  return res.json({subject:record.uid,email:record.email,token:issued.token,expiresAt:issued.expiresAt});
- } catch(e) { return res.status(503).json({error:'issuer_unavailable'}); }
-}
+const { route, limit, bad } = require("../../../lib/http");
+const { sha256, secretMatchesHash, isOpaqueHandle } = require("../../../lib/security");
+const { getApp } = require("../../../lib/apps");
+const { getRedis } = require("../../../lib/redis");
+
+// Server-to-server. Header: Authorization: Bearer <app client secret>. Body: {code, applicationId, redirectUri}.
+// Returns identity only (uid/email/emailVerified/name); the app then makes its own session.
+export default route(["POST"], async (req, res) => {
+  await limit(req, "exchange", null, 120, 60);
+  const { code, applicationId, redirectUri } = req.body || {};
+  const app = typeof applicationId === "string" ? getApp(applicationId) : null;
+  const secret = /^Bearer (\S+)$/.exec(req.headers.authorization || "")?.[1];
+  if (!app || !secretMatchesHash(secret, app.clientSecretHash)) return res.status(401).json({ error: "invalid_client", message: "Invalid client." });
+  if (!isOpaqueHandle(code)) throw bad("Invalid code.");
+
+  const raw = await getRedis().getdel(`account:code:${sha256(code)}`);   // atomic single use
+  if (!raw) throw bad("Invalid or expired code.");
+  const rec = JSON.parse(raw);
+  if (rec.applicationId !== app.id || rec.redirectUri !== redirectUri) throw bad("Invalid or expired code.");
+  res.status(200).json({ uid: rec.uid, email: rec.email, emailVerified: rec.emailVerified, name: rec.name || "" });
+});

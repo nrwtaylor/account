@@ -1,80 +1,45 @@
-import React, { useEffect, useState } from "react";
-import Alert from "@mui/material/Alert";
+// Target of Firebase email links (verify email, reset password, confirm email change).
+// Set Firebase console > Authentication > Templates > Customize action URL to https://<domain>/account/firebase-action
+import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
-import Meta from "components/Meta";
-import PageLoader from "components/PageLoader";
-import { handleRecoverEmail, handleVerifyEmail } from "util/auth";
+import Link from "next/link";
+import { Alert, Box, Button, TextField, Typography } from "@mui/material";
+import Layout from "components/Layout";
+import { Loading } from "components/Status";
+import { accountApi } from "util/session";
 
-function FirebaseActionPage(props) {
+export default function FirebaseAction() {
   const router = useRouter();
-  const [formAlert, setFormAlert] = useState();
+  const { mode, oobCode } = router.query;
+  const [state, setState] = useState("idle");        // idle | working | done | error
+  const [msg, setMsg] = useState("");
+  const [password, setPassword] = useState("");
+  const verify = mode === "verifyEmail" || mode === "verifyAndChangeEmail";
 
-  useEffect(() => {
-    const { mode, oobCode } = router.query;
+  const run = async (body) => {
+    setState("working");
+    try { await accountApi("/auth/action", { method: "POST", body }); setState("done"); }
+    catch (e) { setMsg(e.message); setState("error"); }
+  };
+  useEffect(() => { if (router.isReady && verify && oobCode) run({ mode, oobCode }); }, [router.isReady]); // eslint-disable-line
 
-    // Do nothing if mode param is undefined.
-    // Page may have been pre-rendered by server so won't have query values
-    // until it's actually run on client (as is the case if using Next.js)
-    if (!mode) return;
-
-    // Take action based on Firebase "mode" query param
-    switch (mode) {
-      case "resetPassword":
-        // Redirect to change password page
-        router.replace(`/auth/changepass?oobCode=${oobCode}`);
-        break;
-      case "recoverEmail":
-        // Reset to original email
-        handleRecoverEmail(oobCode)
-          .then((originalEmail) => {
-            setFormAlert({
-              type: "success",
-              message: `Your email has been set back to ${originalEmail}. We've also sent you a password reset email so that you can change your password if you think someone may have access to your account.`,
-            });
-          })
-          .catch((error) => {
-            setFormAlert({
-              type: "error",
-              message: error.message,
-            });
-          });
-        break;
-      case "verifyEmail":
-        // Verify email in Firebase
-        handleVerifyEmail(oobCode)
-          .then(() => {
-            setFormAlert({
-              type: "success",
-              message: `Your email has been verified. You may now close this window.`,
-            });
-          })
-          .catch((error) => {
-            setFormAlert({
-              type: "error",
-              message: error.message,
-            });
-          });
-        break;
-      default:
-        setFormAlert({
-          type: "error",
-          message: "Invalid mode parameter",
-        });
-    }
-  }, [router]);
+  if (!router.isReady || state === "working") return <Layout signedIn={false}><Loading /></Layout>;
+  if (!oobCode || !(verify || mode === "resetPassword")) return <Layout signedIn={false}><Alert severity="error">This link is not valid.</Alert></Layout>;
 
   return (
-    <>
-      <Meta title="Firebase Action" />
-      <PageLoader>
-        {formAlert && (
-          <Alert severity={formAlert.type} sx={{ maxWidth: "500px" }}>
-            {formAlert.message}
-          </Alert>
+    <Layout signedIn={false}>
+      <Box sx={{ maxWidth: 400, mx: "auto" }}>
+        {state === "error" && <Alert severity="error" sx={{ mb: 2 }}>{msg}</Alert>}
+        {state === "done" && <Alert severity="success" sx={{ mb: 2 }}>{verify ? "Your email address is confirmed." : "Your password has been changed."}</Alert>}
+        {mode === "resetPassword" && state !== "done" && (
+          <Box component="form" onSubmit={(e) => { e.preventDefault(); run({ mode, oobCode, password }); }}>
+            <Typography variant="h5" sx={{ mb: 1 }}>Choose a new password</Typography>
+            <TextField label="New password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} fullWidth required autoComplete="new-password" margin="normal" />
+            <Button type="submit" variant="contained" fullWidth>Change password</Button>
+          </Box>
         )}
-      </PageLoader>
-    </>
+        {(state === "done" || state === "error") && <Button component={Link} href="/auth/signin" sx={{ mt: 2 }}>Go to sign in</Button>}
+      </Box>
+    </Layout>
   );
 }
-
-export default FirebaseActionPage;

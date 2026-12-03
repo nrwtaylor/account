@@ -1,9 +1,0 @@
-{
-    "name": "John",
-    "age": 30,
-    "city": "New York",
-    "about":"\<div\>
-In Stackr, each \"thing\" is an autonomous entity managed by agents, enabling independent operation and decision-making. These agents facilitate snapshot management, history tracking, and event handling, enhancing system efficiency and adaptability. Maintaining history timelines is essential for understanding context and making supportable predictions, fostering informed decision-making and strategic planning.
-\<\/div\>",
-
-}

@@ -1,144 +1,44 @@
-import React, { useState } from "react";
-import Grid from "@mui/material/Grid";
-import TextField from "@mui/material/TextField";
-import Button from "@mui/material/Button";
-import CircularProgress from "@mui/material/CircularProgress";
-import { useForm } from "react-hook-form";
+import { useState } from "react";
+import { Alert, Box, Button, CircularProgress, Link as MuiLink, TextField, Typography } from "@mui/material";
+import Link from "next/link";
 import { useAuth } from "util/auth";
 
-function AuthForm(props) {
+const titles = { signin: "Sign in", signup: "Create account", forgotpass: "Reset password" };
+
+// `onDone(profile)` runs after a successful sign in / sign up. `next` carries a query string through the links.
+export default function AuthForm({ type, onDone, query = "" }) {
   const auth = useAuth();
+  const [f, setF] = useState({ name: "", email: "", password: "" });
   const [pending, setPending] = useState(false);
-  const {
-    handleSubmit,
-    register,
-    getValues,
-    formState: { errors },
-  } = useForm();
+  const [error, setError] = useState(auth.notice);
+  const [sent, setSent] = useState(false);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
-  const submitHandlersByType = {
-    signin: ({ email, pass }) => {
-      return auth.signin(email, pass).then((user) => {
-        // Call auth complete handler
-        props.onAuth(user);
-      });
-    },
-    signup: ({ email, pass }) => {
-      return auth.signup(email, pass).then((user) => {
-        // Call auth complete handler
-        props.onAuth(user);
-      });
-    },
-    forgotpass: ({ email }) => {
-      return auth.sendPasswordResetEmail(email).then(() => {
-        setPending(false);
-        // Show success alert message
-        props.onFormAlert({
-          type: "success",
-          message: "Password reset email sent",
-        });
-      });
-    },
-    changepass: ({ pass }) => {
-      return auth.confirmPasswordReset(pass).then(() => {
-        setPending(false);
-        // Show success alert message
-        props.onFormAlert({
-          type: "success",
-          message: "Your password has been changed",
-        });
-      });
-    },
-  };
-
-  // Handle form submission
-  const onSubmit = ({ email, pass }) => {
-    // Show pending indicator
-    setPending(true);
-
-    // Call submit handler for auth type
-    submitHandlersByType[props.type]({
-      email,
-      pass,
-    }).catch((error) => {
-      setPending(false);
-      // Show error alert message
-      props.onFormAlert({
-        type: "error",
-        message: error.message,
-      });
-    });
-  };
+  async function submit(e) {
+    e.preventDefault(); setPending(true); setError(null);
+    try {
+      if (type === "forgotpass") { await auth.sendReset(f.email); setSent(true); }
+      else { const p = type === "signup" ? await auth.signup(f.email, f.password, f.name) : await auth.signin(f.email, f.password); await onDone?.(p); }
+    } catch (err) { setError(err.message); } finally { setPending(false); }
+  }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)}>
-      <Grid container={true} spacing={2}>
-        {["signup", "signin", "forgotpass"].includes(props.type) && (
-          <Grid item={true} xs={12}>
-            <TextField
-              type="email"
-              label="Email"
-              placeholder="user@example.com"
-              error={errors.email ? true : false}
-              helperText={errors.email && errors.email.message}
-              fullWidth={true}
-              {...register("email", { required: "Please enter an email" })}
-            />
-          </Grid>
-        )}
-
-        {["signup", "signin", "changepass"].includes(props.type) && (
-          <Grid item={true} xs={12}>
-            <TextField
-              type="password"
-              label="Password"
-              error={errors.pass ? true : false}
-              helperText={errors.pass && errors.pass.message}
-              fullWidth={true}
-              {...register("pass", { required: "Please enter a password" })}
-            />
-          </Grid>
-        )}
-
-        {["signup", "changepass"].includes(props.type) && (
-          <Grid item={true} xs={12}>
-            <TextField
-              type="password"
-              label="Confirm Password"
-              error={errors.confirmPass ? true : false}
-              helperText={errors.confirmPass && errors.confirmPass.message}
-              fullWidth={true}
-              {...register("confirmPass", {
-                required: "Please enter your password again",
-                validate: (value) => {
-                  if (value === getValues().pass) {
-                    return true;
-                  } else {
-                    return "This doesn't match your password";
-                  }
-                },
-              })}
-            />
-          </Grid>
-        )}
-
-        <Grid item={true} xs={12}>
-          <Button
-            variant="contained"
-            color="primary"
-            size="large"
-            type="submit"
-            disabled={pending}
-            fullWidth={true}
-          >
-            {!pending && <span>{props.buttonAction}</span>}
-
-            {pending && <CircularProgress size={28} />}
-          </Button>
-        </Grid>
-      </Grid>
-    </form>
+    <Box component="form" onSubmit={submit} sx={{ maxWidth: 400, mx: "auto" }} noValidate>
+      <Typography variant="h5" component="h1" sx={{ mb: 2 }}>{titles[type]}</Typography>
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {sent && <Alert severity="success" sx={{ mb: 2 }}>If an account exists for that address, a reset link is on its way.</Alert>}
+      {type === "signup" && <TextField label="Name" value={f.name} onChange={set("name")} fullWidth margin="normal" autoComplete="name" />}
+      <TextField label="Email" type="email" value={f.email} onChange={set("email")} fullWidth margin="normal" required autoComplete="email" />
+      {type !== "forgotpass" && <TextField label="Password" type="password" value={f.password} onChange={set("password")} fullWidth margin="normal" required
+        autoComplete={type === "signup" ? "new-password" : "current-password"} />}
+      <Button type="submit" variant="contained" size="large" fullWidth disabled={pending} sx={{ mt: 2 }}>
+        {pending ? <CircularProgress size={24} /> : titles[type]}
+      </Button>
+      <Box sx={{ mt: 2, display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
+        {type !== "signin" && <MuiLink component={Link} href={`/auth/signin${query}`}>Sign in</MuiLink>}
+        {type !== "signup" && <MuiLink component={Link} href={`/auth/signup${query}`}>Create account</MuiLink>}
+        {type !== "forgotpass" && <MuiLink component={Link} href={`/auth/forgotpass${query}`}>Forgot password?</MuiLink>}
+      </Box>
+    </Box>
   );
 }
-
-export default AuthForm;

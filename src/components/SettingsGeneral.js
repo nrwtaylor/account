@@ -1,122 +1,30 @@
-import React, { useState } from "react";
-import Grid from "@mui/material/Grid";
-import TextField from "@mui/material/TextField";
-import Button from "@mui/material/Button";
-import CircularProgress from "@mui/material/CircularProgress";
-import { useForm } from "react-hook-form";
+import { useState } from "react";
+import { Box, Button, TextField, Typography } from "@mui/material";
 import { useAuth } from "util/auth";
 
-import { 
-//  Button, 
-  Box, 
-  Typography
-} from "@mui/material";
-
-
-function SettingsGeneral(props) {
+export default function SettingsGeneral({ onStatus }) {
   const auth = useAuth();
-  const [pending, setPending] = useState(false);
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm();
-
-  const onSubmit = (data) => {
-    // Show pending indicator
-    setPending(true);
-
-    return auth
-      .updateProfile(data)
-      .then(() => {
-        // Set success status
-        props.onStatus({
-          type: "success",
-          message: "Your profile has been updated",
-        });
-      })
-      .catch((error) => {
-        if (error.code === "auth/requires-recent-login") {
-          props.onStatus({
-            type: "requires-recent-login",
-            // Resubmit after reauth flow
-            callback: () => onSubmit(data),
-          });
-        } else {
-          // Set error status
-          props.onStatus({
-            type: "error",
-            message: error.message,
-          });
-        }
-      })
-      .finally(() => {
-        // Hide pending indicator
-        setPending(false);
-      });
+  const [name, setName] = useState(auth.user.name || "");
+  const [email, setEmail] = useState("");
+  const [pw, setPw] = useState("");
+  const run = (body, after) => async (e) => {
+    e.preventDefault();
+    try { onStatus({ type: "success", message: await auth.updateProfile(body()) }); after?.(); } catch (err) { onStatus({ type: "error", message: err.message }); }
   };
-
   return (
-<>
-      <Typography variant="h6" sx={{ mb: 2 }}>
-        Account Information
-      </Typography>
-      <Typography variant="body1" sx={{ mb: 3 }}>
-Your email is how we reach you with updates and reminders. Make any changes you need, then save to keep everything current.
-      </Typography>
-
-    <form onSubmit={handleSubmit(onSubmit)}>
-      <Grid container={true} spacing={2}>
-        <Grid item={true} xs={12}>
-          <TextField
-            type="text"
-            label="Name"
-            placeholder="Name"
-            defaultValue={auth.user?.name}
-            error={errors.name ? true : false}
-            helperText={errors.name && errors.name.message}
-            fullWidth={true}
-            {...register("name", { required: "Please enter your name" })}
-          />
-        </Grid>
-        <Grid item={true} xs={12}>
-          <TextField
-            type="email"
-            label="Email"
-            placeholder="user@example.com"
-            defaultValue={auth.user?.email}
-            error={errors.email ? true : false}
-            helperText={errors.email && errors.email.message}
-            fullWidth={true}
-            {...register("email", { required: "Please enter your email" })}
-          />
-        </Grid>
-        <Grid item={true} xs={12}>
-          <Button
-            variant="contained"
-            color="primary"
-            size="large"
-            type="submit"
-            disabled={pending}
-            fullWidth={true}
-          >
-            {!pending && <span>Save</span>}
-
-            {pending && <CircularProgress size={28} />}
-          </Button>
-        </Grid>
-{/*
-        <Grid item={true} xs={12}>
-
-{auth?.user?.uid}
-
-        </Grid>
-*/}
-      </Grid>
-    </form>
-</>
+    <>
+      <Typography variant="h6" gutterBottom>Profile</Typography>
+      <Box component="form" onSubmit={run(() => ({ name }))} sx={{ mb: 4, maxWidth: 400 }}>
+        <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} fullWidth margin="normal" />
+        <Button type="submit" variant="contained">Save</Button>
+      </Box>
+      <Typography variant="h6" gutterBottom>Email address</Typography>
+      <Typography variant="body2" sx={{ mb: 1 }}>Current: {auth.user.email}. We email the new address a link to confirm the change.</Typography>
+      <Box component="form" onSubmit={run(() => ({ newEmail: email, currentPassword: pw }), () => setPw(""))} sx={{ maxWidth: 400 }}>
+        <TextField label="New email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} fullWidth margin="normal" required autoComplete="email" />
+        <TextField label="Current password" type="password" value={pw} onChange={(e) => setPw(e.target.value)} fullWidth margin="normal" required autoComplete="current-password" />
+        <Button type="submit" variant="outlined">Change email</Button>
+      </Box>
+    </>
   );
 }
-
-export default SettingsGeneral;

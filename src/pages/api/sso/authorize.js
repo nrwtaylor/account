@@ -1,22 +1,26 @@
-import {enforceRateLimit} from '../../../server/rateLimit';
-import { requireSession } from '../../../server/session';
-import { getApplication, validCallback } from '../../../server/apps';
-import { evaluateEntitlement } from '../../../server/entitlements';
-import { issueAuthorizationCode } from '../../../server/authorizationCode';
-import {lookupAccount} from '../../../server/firebaseIdentity';
-export default async function handler(req,res) {
- const s=await requireSession(req,res); if(!s) return;
- if(req.method!=='POST') return res.status(405).end();
- if(!await enforceRateLimit(req,'sso-authorize',20,60))return res.status(429).json({error:'rate_limited'});
- try {
-  const {applicationId,redirectUri}=req.body||{};
-  const app=await getApplication(applicationId);
-  if(!app||!app.enabled||!validCallback(app,redirectUri)) return res.status(400).json({error:'invalid_application_or_redirect'});
-  const identity=await lookupAccount(s.firebaseIdToken);
-  if(!identity.users?.[0]?.emailVerified)return res.status(403).json({error:'email_verification_required'});
-  const access=await evaluateEntitlement(s.uid,applicationId);
-  if(!access.allowed) return res.status(403).json({error:'entitlement_required'});
-  const code=await issueAuthorizationCode({uid:s.uid,applicationId,redirectUri,email:s.email});
-  return res.json({code,expiresIn:90});
- } catch(e) { return res.status(503).json({error:'authorization_unavailable'}); }
-}
+const { route, bad } = require("../../../lib/http");
+const { isRegisteredRedirect, buildRedirect, sha256, opaqueHandle } = require("../../../lib/security");
+const { getApp } = require("../../../lib/apps");
+const { requireSession } = require("../../../lib/session");
+const { getRedis } = require("../../../lib/redis");
+const fb = require("../../../lib/firebase");
+
+// Browser (with Account session) asks for a short-lived single-use code for a registered app + exact callback.
+export default route(["POST"], async (req, res) => {
+  const s = await requireSession(req, res);
+  if (!s) return;
+  const { applicationId, redirectUri, state } = req.body || {};
+  const app = typeof applicationId === "string" ? getApp(applicationId) : null;
+  if (!app || !isRegisteredRedirect(app, redirectUri)) throw bad("Unknown application or callback URL.");
+  if (state !== undefined && (typeof state !== "string" || state.length > 512)) throw bad("Invalid state.");
+
+  const u = await fb.lookup(s.session.idToken);
+  if (app.requireVerifiedEmail !== false && !u.emailVerified)
+    return res.status(403).json({ error: "email_not_verified", message: "Verify your email address to continue." });
+
+  const code = opaqueHandle();
+  await getRedis().set(`account:code:${sha256(code)}`, JSON.stringify({
+    applicationId: app.id, redirectUri, uid: u.uid, email: u.email, emailVerified: u.emailVerified, name: u.displayName,
+  }), "EX", 90, "NX");
+  res.status(200).json({ applicationName: app.name || app.id, redirectUrl: buildRedirect(redirectUri, { code, state }) });
+});

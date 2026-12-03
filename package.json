@@ -1,79 +1,24 @@
 {
   "name": "account",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "keywords": [
-    "account",
-    "identity",
-    "subscriptions",
-    "billing",
-    "sso"
-  ],
-  "browser": {
-    "fs": false,
-    "os": false,
-    "path": false
+  "description": "Standalone account front end with a minimal Redis session service and SSO code handoff.",
+  "scripts": {
+    "dev": "next dev -p 3100",
+    "build": "next build",
+    "start": "next start -p 3100",
+    "test": "node --test tests/*.test.js",
+    "hash-secret": "node scripts/hash-secret.js"
   },
   "dependencies": {
-    "@analytics/google-analytics": "1.0.7",
-    "@emotion/cache": "11.14.0",
     "@emotion/react": "11.14.0",
-    "@emotion/server": "11.11.0",
-    "@emotion/styled": "11.11.0",
-    "@mailchimp/mailchimp_marketing": "3.0.80",
-    "@mui/icons-material": "7.0.2",
+    "@emotion/styled": "11.14.0",
     "@mui/material": "7.0.2",
     "@stripe/stripe-js": "2.1.2",
-    "@tanstack/react-query": "4.35.0",
-    "analytics": "0.8.9",
-    "axios": "^1.6.7",
-    "cors": "^2.8.5",
-    "crypto-js": "^4.2.0",
-    "dotenv": "^16.4.5",
-    "express": "^4.19.2",
-    "express-rate-limit": "^7.2.0",
-    "firebase": "^11.6.1",
-    "firebase-admin": "^13.3.0",
-    "jwt-decode": "^4.0.0",
-    "nanoid": "^5.1.2",
+    "ioredis": "^5.4.1",
     "next": "^14.2.28",
-    "nodemailer": "^6.9.13",
-    "path-parser": "6.1.0",
-    "query-string": "8.1.0",
-    "raw-body": "2.4.3",
-    "react": "^19.1.0",
-    "react-dom": "^19.0.0",
-    "react-hook-form": "^7.54.2",
-    "react-intersection-observer": "^9.15.1",
-    "react-router-dom": "^7.1.5",
-    "recharts": "^2.15.1",
-    "redis": "^6.4.0",
-    "stripe": "13.5.0",
-    "thing-js": "^0.0.12",
-    "use-local-storage-state": "19.0.4",
-    "uuidv4": "^6.2.13"
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
   },
-  "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "stripe-webhook": "stripe listen --forward-to localhost:3000${NEXT_PUBLIC_ACCOUNT_BASE_PATH:-/account}/api/stripe-webhook",
-    "test": "node --test tests/*.test.cjs",
-    "typecheck": "tsc --noEmit"
-  },
-  "devDependencies": {
-    "@babel/core": "^7.26.8",
-    "@babel/plugin-syntax-jsx": "^7.25.9",
-    "@babel/preset-env": "^7.26.8",
-    "@babel/preset-react": "^7.26.3",
-    "@types/node": "^22.13.10",
-    "@types/react": "^19.0.10",
-    "@types/react-dom": "^19.0.4",
-    "babel-loader": "^9.2.1",
-    "typescript": "^5.8.3"
-  },
-  "description": "Central identity, profile, subscription and application access portal",
-  "engines": {
-    "node": ">=20"
-  }
+  "engines": { "node": ">=20" }
 }

@@ -1,32 +1,21 @@
-import React,{useEffect,useState} from 'react';
-import {useRouter} from 'next/router';
-import {useAuth,requireAuth} from 'util/auth';
-import {accountApi} from 'util/accountApi';
-import {getStripePriceId} from 'util/prices';
-import {Alert,Box,Button,Card,CardContent,Chip,Grid,Stack,TextField,Typography} from '@mui/material';
-function Settings(){
- const router=useRouter(), section=router.query.section||'profile', {user,updateProfile,refresh}=useAuth();
- const [form,setForm]=useState({name:'',displayName:'',email:'',password:'',productUpdates:false}),[message,setMessage]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[rows,setRows]=useState([]),[payment,setPayment]=useState(null);
- useEffect(()=>{if(!user)return;accountApi('/api/auth/profile').then(d=>setForm(f=>({...f,...d,email:user.email||'',productUpdates:!!d.preferences?.productUpdates}))).catch(()=>{});if(section==='subscriptions')accountApi('/api/billing/subscriptions').then(d=>{setRows(d.subscriptions||[]);setPayment(d.paymentMethod||null);}).catch(e=>setError(e.message));if(section==='applications')accountApi('/api/applications').then(d=>setRows(d.applications||[])).catch(()=>{});},[user,section]);
- const save=async()=>{setBusy(true);setError('');setMessage('');try{await updateProfile({name:form.name,displayName:form.displayName,preferences:{productUpdates:form.productUpdates}});if(form.email&&form.email!==user.email)await accountApi('/api/auth/profile',{email:form.email},'PATCH');if(form.password)await accountApi('/api/auth/profile',{password:form.password},'PATCH');await refresh();const latest=await accountApi('/api/auth/profile');setForm(f=>({...f,...latest,email:latest.email||f.email,password:''}));setMessage('Your changes have been saved.');}catch(e){setError(e.message);}finally{setBusy(false);}};
- const title=({profile:'Profile',security:'Security',subscriptions:'Subscriptions',billing:'Billing',applications:'Applications',preferences:'Preferences'})[section]||'Account settings';
- const checkout=async(plan)=>{try{const priceId=getStripePriceId(plan);if(!priceId)throw new Error('This plan is not configured.');const d=await accountApi('/api/billing/checkout',{priceId},'POST');window.location.assign(d.url);}catch(e){setError(e.message);}};
- const billing=async()=>{try{const d=await accountApi('/api/billing/portal',{},'POST');if(d.url)window.location.assign(d.url);else throw new Error(d.message||'Billing portal unavailable');}catch(e){setError(e.message);}};
- const resend=async()=>{try{await accountApi('/api/auth/verify-email',{},'POST');setMessage('Verification email sent.');}catch(e){setError(e.message);}};
- return <Stack spacing={3}><Box><Typography variant="h4" fontWeight={800}>{title}</Typography><Typography color="text.secondary">Manage your Account settings.</Typography></Box>
- {message&&<Alert severity="success">{message}</Alert>}{error&&<Alert severity="error">{error}</Alert>}
- {['profile','preferences','security'].includes(section)&&<Card variant="outlined"><CardContent><Stack spacing={2} sx={{maxWidth:600}}>
- {section==='profile'&&<><TextField label="Full name" value={form.name||''} onChange={e=>setForm({...form,name:e.target.value})}/><TextField label="Display name" value={form.displayName||''} onChange={e=>setForm({...form,displayName:e.target.value})}/><TextField label="Email address" type="email" value={form.email||''} onChange={e=>setForm({...form,email:e.target.value})}/><Box><Typography variant="body2" color="text.secondary">Email verification</Typography><Chip label={user?.emailVerified?'Verified':'Not verified'} color={user?.emailVerified?'success':'warning'}/>{form.createdAt&&<Typography variant="caption" color="text.secondary" sx={{ml:1}}>Account created {new Date(form.createdAt).toLocaleDateString()}</Typography>}<Button onClick={resend} sx={{ml:1}}>Resend verification</Button></Box></>}
- {section==='security'&&<><Typography>Email and password are managed by Firebase Authentication. Passwords are never stored in Account.</Typography><TextField label="New password" type="password" value={form.password||''} onChange={e=>setForm({...form,password:e.target.value})} helperText="At least 8 characters. Leave blank to keep your current password."/></>}
- {section==='preferences'&&<><Typography>Communication preferences</Typography><label><input type="checkbox" checked={!!form.productUpdates} onChange={e=>setForm({...form,productUpdates:e.target.checked})}/> Product updates and announcements</label></>}
- <Button variant="contained" onClick={save} disabled={busy}>{busy?'Saving…':'Save changes'}</Button>
- </Stack></CardContent></Card>}
- {section==='subscriptions'&&payment&&<Alert severity="info">Payment method on file: {payment.brand?.toUpperCase()} ending in {payment.last4} · Expires {payment.expMonth}/{payment.expYear}</Alert>}
- {section==='subscriptions'&&<Stack spacing={2}>{rows.length?rows.map(r=><Card key={r.id} variant="outlined"><CardContent><Typography fontWeight={700}>{r.product||r.priceId||r.id||'Subscription'}</Typography><Typography color="text.secondary">Status: {r.status||'Unknown'}{r.amount!==null&&r.amount!==undefined?` · ${new Intl.NumberFormat(undefined,{style:'currency',currency:(r.currency||'usd').toUpperCase()}).format(r.amount/100)}`:''} · {r.interval?`Billed every ${r.intervalCount>1?r.intervalCount+' ':''}${r.interval}`:'Billing interval unavailable'} · Renews/ends: {r.currentPeriodEnd?new Date(r.currentPeriodEnd*1000).toLocaleDateString():'—'} · {r.cancelAtPeriodEnd?'Cancels at period end':''}{r.trialEnd?' · Trial ends '+new Date(r.trialEnd*1000).toLocaleDateString():''}</Typography></CardContent></Card>):<Alert severity="info">No subscription records found.</Alert>}</Stack>}
- {section==='subscriptions'&&<Card variant="outlined"><CardContent><Typography variant="h6" fontWeight={700}>Available plans</Typography><Typography color="text.secondary" sx={{mb:2}}>Choose a configured plan to continue through Stripe Checkout.</Typography><Stack direction="row" spacing={1}>{getStripePriceId('starter')&&<Button variant="outlined" onClick={()=>checkout('starter')}>Starter plan</Button>}{getStripePriceId('pro')&&<Button variant="contained" onClick={()=>checkout('pro')}>Pro plan</Button>}{getStripePriceId('business')&&<Button variant="contained" onClick={()=>checkout('business')}>Business plan</Button>}</Stack></CardContent></Card>}
- {section==='billing'&&<Card variant="outlined"><CardContent><Typography variant="h6">Stripe billing</Typography><Typography color="text.secondary" sx={{my:1}}>Securely manage payment methods, invoices and subscription cancellation through Stripe.</Typography><Button variant="contained" onClick={billing}>Open billing portal</Button></CardContent></Card>}
- {section==='applications'&&<Grid container spacing={2}>{rows.length?rows.map(a=><Grid item xs={12} md={6} key={a.id}><Card variant="outlined"><CardContent><Typography fontWeight={700}>{a.name}</Typography><Typography color="text.secondary">{a.description}</Typography><Chip color="success" label="Access enabled" sx={{my:1}}/><Box><Button href={a.domain} target="_blank" rel="noopener noreferrer">Open application</Button></Box></CardContent></Card></Grid>):<Grid item xs={12}><Alert severity="info">No application access is currently available.</Alert></Grid>}</Grid>}
- </Stack>;
-}
+import { useRouter } from "next/router";
+import Layout from "components/Layout";
+import { Status } from "components/Status";
+import { useState } from "react";
+import { useRequireAuth } from "util/auth";
+import SettingsGeneral from "components/SettingsGeneral";
+import SettingsSecurity from "components/SettingsSecurity";
+import SettingsSubscriptions from "components/SettingsSubscriptions";
+import SettingsBilling from "components/SettingsBilling";
+import SettingsApiKey from "components/SettingsApiKey";
 
-export default requireAuth(Settings);
+const sections = { general: SettingsGeneral, security: SettingsSecurity, subscriptions: SettingsSubscriptions, billing: SettingsBilling, apikey: SettingsApiKey };
+
+export default function Settings() {
+  const { user } = useRequireAuth();
+  const { query } = useRouter();
+  const [status, setStatus] = useState(null);
+  const Section = sections[query.section];
+  if (!user) return <Layout />;
+  return <Layout><Status status={status} />{Section ? <Section onStatus={setStatus} /> : null}</Layout>;
+}

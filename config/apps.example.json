@@ -1,0 +1,10 @@
+[
+  {
+    "id": "example-app",
+    "name": "Example App",
+    "enabled": true,
+    "redirectUris": ["https://example.com/example-app/auth/callback"],
+    "requireVerifiedEmail": true,
+    "clientSecretHash": "<output of: npm run hash-secret -- YOUR_RAW_SECRET>"
+  }
+]

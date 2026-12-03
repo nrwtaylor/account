@@ -1,8 +1,0 @@
-{
-  "crons": [
-    {
-      "path": "/account/api/updatePrices",
-      "schedule": "0 10 * * *"
-    }
-  ]
-}
