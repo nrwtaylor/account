@@ -14,6 +14,7 @@ const locked = [...common,
 module.exports = {
   basePath: basePath === "/" ? "" : basePath,
   reactStrictMode: true,
+  transpilePackages: ["account-client"],     // harmless for a normal install; needed if you npm-link the kit
   poweredByHeader: false,
   async headers() {
     return [

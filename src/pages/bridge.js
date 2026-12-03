@@ -1,10 +1,10 @@
-// Hidden same-origin page that other apps embed in an iframe (via packages/account-client).
+// Hidden same-origin page that other apps embed in an iframe (via the account-client package).
 // It holds the Firebase SDK session and answers postMessage requests from its embedding parent ONLY.
 // It never puts a token in a URL and never talks to any other window or origin.
 import { useEffect } from "react";
 import { getFirebase } from "util/firebase";
 import { toBridgeUser } from "util/auth";
-import { T, createBridgeHandler } from "util/bridgeProtocol";
+import { authMessage, createBridgeHandler } from "account-client/bridge";   // the protocol lives in the account-client repo
 
 export default function Bridge() {
   useEffect(() => {
@@ -20,7 +20,7 @@ export default function Bridge() {
         signOut: () => A.signOut(auth),
       });
       window.addEventListener("message", listener);
-      unsub = A.onAuthStateChanged(auth, (u) => { current = toBridgeUser(u); post({ type: T.AUTH, user: current }); });
+      unsub = A.onAuthStateChanged(auth, (u) => { current = toBridgeUser(u); post(authMessage(current)); });
     });
     return () => { alive = false; unsub?.(); if (listener) window.removeEventListener("message", listener); };
   }, []);
