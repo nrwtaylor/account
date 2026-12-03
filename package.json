@@ -10,12 +10,11 @@
     "test": "node --test tests/*.test.js packages/account-client/test/*.test.js"
   },
   "dependencies": {
-    "account-client": "github:<you>/account-client#semver:^1.0.0",
+    "account-client": "github:nrwtaylor/account-client#semver:^1.0.0",
     "@emotion/react": "11.14.0",
     "@emotion/styled": "11.14.0",
     "@mui/material": "7.0.2",
     "@stripe/stripe-js": "2.1.2",
-    "account-client": "github:YOUR_GITHUB_USER/account-client#semver:^1.0.0",
     "firebase": "^11.6.1",
     "next": "^14.2.28",
     "react": "18.3.1",
