@@ -26,6 +26,9 @@ const r = await fetch("http://127.0.0.1/account/api/sso/exchange", {
 });
 const { uid, email, emailVerified, name } = await r.json();   // identity only
 ```
-Check `state` matches, then create your own app session from `uid`. Account returns no Firebase tokens to apps.
+Check `state` matches, then create your own app session from `uid`. Account never returns Firebase tokens to apps.
+
+If the app is registered with `"issueAccessToken": true`, the response also has `accessToken` and `expiresAt`: a 15-minute
+greywolf user token (HS256, `typ: "user"`, `id` = uid) that greywolf and browndog accept. There is no refresh path yet.
 
 Notes: Account's own session is memory-only, so each visit to `/account/sso` after a full page load asks for credentials.

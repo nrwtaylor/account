@@ -1,10 +1,12 @@
 const { route } = require("../../../lib/http");
 const { requireSession } = require("../../../lib/session");
+const { mintUserToken } = require("../../../lib/greywolf");
 
-// Returns a fresh Firebase ID token so the front end can call subscription-site's api/greywolf/* exactly as before.
-// The browser keeps it in memory only. The refresh token never leaves Redis.
+// Returns a short-lived greywolf user token for api/greywolf/* and browndog. Kept in browser memory only.
+// Firebase tokens never leave the server: the Firebase ID token stays in Redis and is exchanged for this.
 export default route(["POST"], async (req, res) => {
   const s = await requireSession(req, res);
   if (!s) return;
-  res.status(200).json({ idToken: s.session.idToken, idExpiresAt: s.session.idExpiresAt, uid: s.session.uid });
+  const t = await mintUserToken(s.session.idToken);
+  res.status(200).json({ accessToken: t.accessToken, expiresAt: t.expiresAt, uid: s.session.uid });
 });

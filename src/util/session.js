@@ -3,14 +3,14 @@
 export const basePath = process.env.NEXT_PUBLIC_ACCOUNT_BASE_PATH ?? "/account";
 
 let handle = null;                 // opaque 256-bit session handle (not a JWT)
-let idToken = null;                // Firebase ID token, only for api/greywolf/* calls
-let idExpiresAt = 0;
+let accessToken = null;            // short-lived greywolf user token (HS256 JWT) for api/greywolf/* calls; never a Firebase token
+let expiresAt = 0;
 let uid = null;
 let onExpired = () => {};
 
 export const hasSession = () => !!handle;
-export const setSessionHandle = (h) => { handle = h; idToken = null; idExpiresAt = 0; };
-export const clearSession = () => { handle = null; idToken = null; idExpiresAt = 0; uid = null; };
+export const setSessionHandle = (h) => { handle = h; accessToken = null; expiresAt = 0; };
+export const clearSession = () => { handle = null; accessToken = null; expiresAt = 0; uid = null; };
 export const onSessionExpired = (fn) => { onExpired = fn; };
 
 // Calls Account's own tiny session service.
@@ -29,12 +29,12 @@ export async function accountApi(path, { method = "GET", body } = {}) {
   return d;
 }
 
-// Fresh Firebase ID token for subscription-site's backend. Held in memory only.
-export async function getIdToken() {
+// Fresh greywolf user token for subscription-site's backend. Held in memory only.
+export async function getAccessToken() {
   if (!handle) throw Object.assign(new Error("Not signed in."), { code: "auth/no-session" });
-  if (!idToken || idExpiresAt - Date.now() < 60000) {
+  if (!accessToken || expiresAt - Date.now() < 60000) {
     const t = await accountApi("/session/token", { method: "POST" });
-    idToken = t.idToken; idExpiresAt = t.idExpiresAt; uid = t.uid;
+    accessToken = t.accessToken; expiresAt = t.expiresAt; uid = t.uid;
   }
-  return { idToken, uid };
+  return { accessToken, uid };
 }

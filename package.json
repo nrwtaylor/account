@@ -4,9 +4,9 @@
   "private": true,
   "description": "Standalone account front end with a minimal Redis session service and SSO code handoff.",
   "scripts": {
-    "dev": "next dev -p 3063",
+    "dev": "next dev -p 3100",
     "build": "next build",
-    "start": "next start -p 3063",
+    "start": "next start -p 3100",
     "test": "node --test tests/*.test.js",
     "hash-secret": "node scripts/hash-secret.js"
   },

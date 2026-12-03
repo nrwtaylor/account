@@ -4,7 +4,7 @@ const { getApp } = require("../../../lib/apps");
 const { getRedis } = require("../../../lib/redis");
 
 // Server-to-server. Header: Authorization: Bearer <app client secret>. Body: {code, applicationId, redirectUri}.
-// Returns identity only (uid/email/emailVerified/name); the app then makes its own session.
+// Returns identity (uid/email/emailVerified/name) and, for apps registered with issueAccessToken, a short-lived greywolf user token.
 export default route(["POST"], async (req, res) => {
   await limit(req, "exchange", null, 120, 60);
   const { code, applicationId, redirectUri } = req.body || {};
@@ -17,5 +17,6 @@ export default route(["POST"], async (req, res) => {
   if (!raw) throw bad("Invalid or expired code.");
   const rec = JSON.parse(raw);
   if (rec.applicationId !== app.id || rec.redirectUri !== redirectUri) throw bad("Invalid or expired code.");
-  res.status(200).json({ uid: rec.uid, email: rec.email, emailVerified: rec.emailVerified, name: rec.name || "" });
+  res.status(200).json({ uid: rec.uid, email: rec.email, emailVerified: rec.emailVerified, name: rec.name || "",
+    ...(rec.accessToken ? { accessToken: rec.accessToken, expiresAt: rec.expiresAt } : {}) });
 });

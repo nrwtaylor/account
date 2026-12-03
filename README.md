@@ -22,8 +22,9 @@ tokens go to `/api/session/social`, which verifies them with Google and stores t
 
 ## Session rules
 No cookies, no localStorage/sessionStorage/IndexedDB. The handle (256-bit random, not a JWT) lives in JS memory; a
-full page reload signs out. Redis stores only a SHA-256 of the handle. A Firebase ID token is fetched from
-`/api/session/token` and kept in memory solely to call greywolf; the refresh token never leaves Redis.
+full page reload signs out. Redis stores only a SHA-256 of the handle. The browser never sees a Firebase token: `/api/session/token` exchanges the server-held Firebase ID token with greywolf
+(`${GREYWOLF_URL}/auth/token`) for a 15-minute greywolf user token, kept in memory solely to call `api/greywolf/*`.
+Greywolf must include the `auth/token` route and dual-accept `requireAuth` from `greywolf-patch.zip`.
 
 ## Run
 ```

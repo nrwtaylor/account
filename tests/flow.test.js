@@ -29,6 +29,10 @@ const fake = http.createServer((req, res) => {
       docs.set(uid, { ...(docs.get(uid) || {}), ...JSON.parse(raw).fields }); return send(200, {});
     }
     if (url.pathname === "/v1/token") { const u = [...users.values()].find((x) => `rt-${x.uid}` === new URLSearchParams(raw).get("refresh_token")); return u ? send(200, { id_token: issue(u).idToken, refresh_token: `rt-${u.uid}`, expires_in: "3600", user_id: u.uid }) : fail("INVALID_REFRESH_TOKEN"); }
+    if (url.pathname === "/auth/token") {
+      const u = byToken.get(bearer);
+      return u ? send(200, { data: { accessToken: `gw-${u.uid}-${++n}`, expiresAt: Date.now() + 900000 }, error: null }) : send(401, { status: "error" });
+    }
     const m = url.pathname.split(":")[1]; const b = raw ? JSON.parse(raw) : {};
     if (m === "signUp") { if (users.has(b.email)) return fail("EMAIL_EXISTS"); const u = { uid: `u${users.size + 1}`, email: b.email, password: b.password, verified: false }; users.set(b.email, u); return send(200, issue(u)); }
     if (m === "signInWithPassword") { const u = users.get(b.email); return u && u.password === b.password ? send(200, issue(u)) : fail("INVALID_LOGIN_CREDENTIALS"); }
@@ -55,12 +59,13 @@ test.before(async () => {
   redis = spawn("redis-server", ["--port", String(RPORT), "--save", "", "--appendonly", "no"], { stdio: "ignore" });
   appsFile = path.join(os.tmpdir(), `apps-${process.pid}.json`);
   fs.writeFileSync(appsFile, JSON.stringify([
-    { id: "app1", name: "App One", redirectUris: [CB], clientSecretHash: sha256(SECRET) },
+    { id: "app1", name: "App One", redirectUris: [CB], clientSecretHash: sha256(SECRET), issueAccessToken: true },
+    { id: "plain", name: "Plain", redirectUris: [CB], clientSecretHash: sha256(SECRET) },
     { id: "off", enabled: false, redirectUris: [CB], clientSecretHash: sha256(SECRET) },
   ]));
   app = spawn(process.execPath, [path.join(__dirname, "../node_modules/next/dist/bin/next"), "start", "-p", String(APORT)], { cwd: path.join(__dirname, ".."), stdio: "ignore", env: { ...process.env,
     REDIS_URL: `redis://127.0.0.1:${RPORT}`, FIREBASE_API_KEY: "k", FIREBASE_PROJECT_ID: "p", ACCOUNT_APPS_FILE: appsFile,
-    FIREBASE_IDENTITY_BASE: `http://127.0.0.1:${FPORT}`, FIREBASE_SECURETOKEN_BASE: `http://127.0.0.1:${FPORT}`, FIREBASE_FIRESTORE_BASE: `http://127.0.0.1:${FPORT}` } });
+    FIREBASE_IDENTITY_BASE: `http://127.0.0.1:${FPORT}`, FIREBASE_SECURETOKEN_BASE: `http://127.0.0.1:${FPORT}`, FIREBASE_FIRESTORE_BASE: `http://127.0.0.1:${FPORT}`, GREYWOLF_URL: `http://127.0.0.1:${FPORT}` } });
   await wait(async () => (await call("/api/health")).status === 200);
 });
 test.after(() => { app?.kill(); redis?.kill(); fake.close(); fs.rmSync(appsFile || "", { force: true }); });
@@ -74,7 +79,10 @@ test("register, session, token, logout", { skip }, async () => {
   assert.equal((await call("/api/session")).status, 401);
   assert.equal((await call("/api/session", { handle: "x".repeat(43) })).status, 401);
   assert.equal((await call("/api/session", { handle: h })).body.profile.email, "a@b.co");
-  assert.match((await call("/api/session/token", { method: "POST", handle: h })).body.idToken, /^id-/);
+  const tk = (await call("/api/session/token", { method: "POST", handle: h })).body;
+  assert.match(tk.accessToken, /^gw-/);                         // greywolf user token
+  assert.equal(JSON.stringify(tk).includes("id-"), false);      // no Firebase token reaches the browser
+  assert.equal((await call("/api/session/token", { method: "POST" })).status, 401);
   // Redis holds only a hash of the handle
   const rc = new (require("ioredis"))(`redis://127.0.0.1:${RPORT}`);
   const keys = await rc.keys("account:session:*"); rc.disconnect();
@@ -123,6 +131,10 @@ test("SSO: registration, verified email, single-use code, binding", { skip }, as
   assert.equal(good.status, 200);
   assert.deepEqual([good.body.uid, good.body.email, good.body.emailVerified], ["u1", "a@b.co", true]);
   assert.equal(JSON.stringify(good.body).includes("id-"), false);                                         // no Firebase token leaks
+  assert.match(good.body.accessToken, /^gw-u1-/);                                                         // opted-in app gets a greywolf token
+  const pc = new URL((await authorize({ applicationId: "plain", redirectUri: CB })).body.redirectUrl).searchParams.get("code");
+  const plain = await ex({ code: pc, applicationId: "plain", redirectUri: CB });
+  assert.equal(plain.status, 200); assert.equal("accessToken" in plain.body, false);                      // not opted in: identity only
   assert.equal((await ex({ code, applicationId: "app1", redirectUri: CB })).status, 400);                 // replay
 
   const c2 = new URL((await authorize({ applicationId: "app1", redirectUri: CB })).body.redirectUrl).searchParams.get("code");
