@@ -8,7 +8,7 @@ export default function SettingsSecurity({ onStatus }) {
   async function submit(e) {
     e.preventDefault();
     if (next !== again) return onStatus({ type: "error", message: "New passwords do not match." });
-    try { onStatus({ type: "success", message: await auth.updateProfile({ currentPassword: cur, newPassword: next }) }); setCur(""); setNext(""); setAgain(""); }
+    try { onStatus({ type: "success", message: await auth.changePassword(cur, next) }); setCur(""); setNext(""); setAgain(""); }
     catch (err) { onStatus({ type: "error", message: err.message }); }
   }
   if (!auth.user.hasPassword) return <Typography>You sign in with {auth.user.providers.map((p) => p.replace(".com", "")).join(", ")}, so there is no password to change here.</Typography>;

@@ -1,8 +1,10 @@
 // The SAME backend calls subscription-site makes: `${NEXT_PUBLIC_STACK_AUTH_DOMAIN}/api/greywolf/<endpoint>`
-// with `Authorization: Bearer <greywolf user token>` and `user: <uid>` merged into the body.
+// with `Authorization: Bearer <Firebase ID token>` and `user: <uid>` merged into the body.
 // Account implements none of this logic itself (no Stripe or Browndog code here).
 import { loadStripe } from "@stripe/stripe-js";
-import { getAccessToken, clearSession, basePath } from "./session";
+import { getIdToken, forceSignOut } from "./firebase";
+
+const basePath = process.env.NEXT_PUBLIC_ACCOUNT_BASE_PATH ?? "/account";
 
 const apiPrefix = process.env.NEXT_PUBLIC_STACK_AUTH_DOMAIN;
 
@@ -12,12 +14,12 @@ export class CustomError extends Error {
 
 // Mirrors subscription-site src/util/util.js apiRequest (response envelope { status, data }).
 export async function apiRequest(path, method = "GET", data) {
-  const { accessToken, uid } = await getAccessToken();
-  const options = { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` } };
+  const { idToken, uid } = await getIdToken();
+  const options = { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` } };
   if (method !== "GET" && method !== "HEAD") options.body = JSON.stringify({ ...data, user: uid });
   const response = await fetch(`${apiPrefix}/${path}`, options).then((r) => r.json());
   if (response.status === "error") {
-    if (response.code === "auth/invalid-user-token") clearSession();
+    if (response.code === "auth/invalid-user-token") await forceSignOut();
     throw new CustomError(response.code, response.message);
   }
   return response.data;

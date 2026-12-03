@@ -3,14 +3,11 @@ import { Box, Button, CircularProgress, Divider } from "@mui/material";
 import { useAuth } from "util/auth";
 import { enabledProviders, providerLabel } from "util/social";
 
-export default function AuthSocial({ onAuth, onError, providers = enabledProviders }) {
+export default function AuthSocial({ onError, providers = enabledProviders }) {
   const auth = useAuth();
   const [pending, setPending] = useState(null);
   if (!providers.length) return null;
-  const go = async (p) => {
-    setPending(p);
-    try { await onAuth?.(await auth.signinWithProvider(p)); } catch (e) { onError?.(e.message); } finally { setPending(null); }
-  };
+  const go = async (p) => { setPending(p); try { await auth.signinWithProvider(p); } catch (e) { onError?.(e.message); } finally { setPending(null); } };
   return (
     <Box sx={{ mt: 2 }}>
       {providers.map((p) => (

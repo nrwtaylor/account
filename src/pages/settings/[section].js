@@ -1,6 +1,6 @@
 import { useRouter } from "next/router";
 import Layout from "components/Layout";
-import { Status } from "components/Status";
+import { Status, Loading } from "components/Status";
 import { useState } from "react";
 import { useRequireAuth } from "util/auth";
 import SettingsGeneral from "components/SettingsGeneral";
@@ -16,6 +16,6 @@ export default function Settings() {
   const { query } = useRouter();
   const [status, setStatus] = useState(null);
   const Section = sections[query.section];
-  if (!user) return <Layout />;
+  if (!user) return <Layout><Loading /></Layout>;
   return <Layout><Status status={status} />{Section ? <Section onStatus={setStatus} /> : null}</Layout>;
 }

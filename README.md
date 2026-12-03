@@ -1,39 +1,29 @@
 # Account
 
-Standalone account front end extracted from `subscription-site`, plus the smallest backend that the memory-only session needs.
+Standalone account front end extracted from `subscription-site`. **No backend, no Redis, no server secrets.**
 
-**Front end (Next.js pages + MUI):** sign in / up / reset, email verification links, profile, password, subscriptions,
-billing, API key, and `/sso` for other apps.
-
-**Backend (a few API routes, Redis only):** `session/*` (login, register, profile, token, logout), `auth/reset|action`,
-`sso/authorize|exchange`, `health`. It talks to Firebase over public REST APIs (no service account) and keeps
-`opaque handle -> Firebase tokens` in Redis. It contains **no Stripe and no Browndog code**.
-
-**Everything else is subscription-site's backend**, called exactly as before from the browser:
-`${NEXT_PUBLIC_STACK_AUTH_DOMAIN}/api/greywolf/{getStripeProducts,getSubscriptions,cancelSubscription,
-stripe-create-checkout-session,stripe-create-billing-session,getSubscriberApiKey,resetSubscriberApiKey}`
-(see `src/util/greywolf.js`).
-
-## Social sign-in
-Like subscription-site: set `NEXT_PUBLIC_AUTH_PROVIDERS=google,facebook,twitter,github` (the enabled buttons) and the
-`NEXT_PUBLIC_FIREBASE_*` web config; enable each provider in the Firebase console and add your domain to its authorized
-domains. The Firebase SDK is used only for the popup, with in-memory persistence, and is signed out immediately; its
-tokens go to `/api/session/social`, which verifies them with Google and stores them in Redis like any other session.
-
-## Session rules
-No cookies, no localStorage/sessionStorage/IndexedDB. The handle (256-bit random, not a JWT) lives in JS memory; a
-full page reload signs out. Redis stores only a SHA-256 of the handle. The browser never sees a Firebase token: `/api/session/token` exchanges the server-held Firebase ID token with greywolf
-(`${GREYWOLF_URL}/auth/token`) for a 15-minute greywolf user token, kept in memory solely to call `api/greywolf/*`.
-Greywolf must include the `auth/token` route and dual-accept `requireAuth` from `greywolf-patch.zip`.
+- **Login:** the Firebase SDK, used exactly as in subscription-site (default persistence: restored on reload, tokens
+  refreshed silently, cleared on sign-out). Email/password, Google/Facebook/Twitter/GitHub via
+  `NEXT_PUBLIC_AUTH_PROVIDERS`, password reset, email verification, email-action links (`/firebase-action`).
+- **Settings:** profile, password, email change, subscriptions, billing, API key. All subscription/billing/API-key calls
+  are subscription-site's: `${NEXT_PUBLIC_STACK_AUTH_DOMAIN}/api/greywolf/*` with the Firebase ID token. Account contains
+  no Stripe or Browndog logic.
+- **Other apps on the same domain** never import Firebase. They use `packages/account-client`, which embeds the hidden
+  `/account/bridge` page (answers its same-origin parent only) to get the signed-in user and a short-lived token.
+  Because Firebase persistence is per origin, signing in on Account signs in everything on the domain.
+- **Sign-in redirects:** `/account/auth/signin?next=/path`; only same-origin paths are honoured.
 
 ## Run
 ```
-cp .env.example .env.local   # fill in
-npm install && npm run build && npm start      # port 3100 (set in package.json, deploy/ecosystem.config.cjs and Nginx), Redis 6.2+ required
-npm test                                       # unit tests + end-to-end (needs redis-server + a prior build)
+cp .env.example .env.local    # fill in (all NEXT_PUBLIC_*; rebuild after any change)
+npm install && npm run build && npm start      # port 3100 (set in package.json / deploy/ecosystem.config.cjs / Nginx)
+npm test                                       # run `npm run build` first (header tests boot the build)
 ```
-Deploy: `deploy/nginx-account.conf`, `deploy/ecosystem.config.cjs`. Other apps: `docs/INTEGRATION.md`.
-Set the Firebase email-template action URL to `https://<domain>/account/firebase-action`.
+Set the Firebase email-template action URL to `https://<domain>/account/firebase-action`, and add your domain to
+Firebase authorized domains. Other apps: `packages/account-client/README.md`.
 
-## Not included (was in subscription-site)
-Referrals, invites, coupons and subscription metadata screens, and all product/dashboard pages.
+## Security notes
+- Firebase tokens live in browser storage managed by the SDK (same exposure as subscription-site today). An XSS bug in any
+  app on the domain could ask the bridge for a token; use a strict CSP in each app.
+- Only `/bridge` can be framed, and only by the same origin; every other page is `frame-ancestors 'none'`.
+- Not included from subscription-site: referrals, invites, coupons, and the product/dashboard pages.

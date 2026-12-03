@@ -19,7 +19,7 @@ export default function Overview() {
     getSubscriptions(user.stripeCustomerId).then((d) => setSubs(d.subscriptions || [])).catch((e) => { setErr(e.message); setSubs([]); });
   }, [user?.uid, user?.stripeCustomerId]); // eslint-disable-line
 
-  if (!user) return <Layout />;
+  if (!user) return <Layout><Loading /></Layout>;
   return (
     <Layout>
       <Typography variant="h4" component="h1" gutterBottom>Hello{user.name ? `, ${user.name}` : ""}</Typography>

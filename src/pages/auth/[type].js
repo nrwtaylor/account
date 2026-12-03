@@ -1,15 +1,23 @@
+import { useEffect } from "react";
 import { useRouter } from "next/router";
 import Layout from "components/Layout";
 import AuthForm from "components/AuthForm";
+import { useAuth } from "util/auth";
+import { safeNext } from "util/safeNext";
 
 export default function AuthPage() {
   const router = useRouter();
-  const { type } = router.query;
+  const { status } = useAuth();
+  const { type, next } = router.query;
+  const target = safeNext(typeof next === "string" ? next : null);          // same-origin paths only
+  const query = target ? `?next=${encodeURIComponent(target)}` : "";
+
+  // Once signed in (by any method, or already signed in), go back to the app that sent the user here.
+  useEffect(() => {
+    if (status !== "in") return;
+    if (target) window.location.assign(target); else router.replace("/");
+  }, [status]); // eslint-disable-line
+
   if (!["signin", "signup", "forgotpass"].includes(type)) return <Layout signedIn={false} />;
-  const { applicationId, redirectUri, state } = router.query;
-  const sso = typeof applicationId === "string" && typeof redirectUri === "string";
-  const query = sso ? `?${new URLSearchParams({ applicationId, redirectUri, ...(state ? { state } : {}) })}` : "";
-  // When arriving from /sso, go back there once signed in so the code handoff can finish.
-  const done = () => router.replace(sso ? `/sso${query}` : "/");
-  return <Layout signedIn={false}><AuthForm type={type} onDone={done} query={query} /></Layout>;
+  return <Layout signedIn={false}><AuthForm type={type} query={query} /></Layout>;
 }

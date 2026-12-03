@@ -7,7 +7,7 @@ const nav = [["Overview", "/"], ["Profile", "/settings/general"], ["Security", "
   ["Subscriptions", "/settings/subscriptions"], ["Billing", "/settings/billing"], ["API key", "/settings/apikey"]];
 
 export default function Layout({ children, signedIn = true }) {
-  const { user, signout } = useAuth();
+  const { user, signout } = useAuth();   // user is null until signed in
   const { asPath, pathname } = useRouter();
   const current = nav.find(([, p]) => p === (pathname === "/settings/[section]" ? asPath : pathname));
   return (
