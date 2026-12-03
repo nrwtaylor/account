@@ -11,6 +11,7 @@ export default function SettingsSecurity({ onStatus }) {
     try { onStatus({ type: "success", message: await auth.updateProfile({ currentPassword: cur, newPassword: next }) }); setCur(""); setNext(""); setAgain(""); }
     catch (err) { onStatus({ type: "error", message: err.message }); }
   }
+  if (!auth.user.hasPassword) return <Typography>You sign in with {auth.user.providers.map((p) => p.replace(".com", "")).join(", ")}, so there is no password to change here.</Typography>;
   return (
     <>
       <Typography variant="h6" gutterBottom>Change password</Typography>

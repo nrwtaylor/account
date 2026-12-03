@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/router";
+import { popupSignIn } from "./social";
 import { accountApi, setSessionHandle, clearSession, onSessionExpired } from "./session";
 
 const ctx = createContext(null);
@@ -24,6 +25,7 @@ export function AuthProvider({ children }) {
   const value = useMemo(() => ({
     user, notice, clearNotice: () => setNotice(null),
     signin: (email, password) => start("/session/login", { email, password }),
+    signinWithProvider: async (name) => start("/session/social", await popupSignIn(name)),
     signup: (email, password, name) => start("/session/register", { email, password, name }),
     signout: async () => { try { await accountApi("/session", { method: "DELETE" }); } catch {} clearSession(); setUser(null); router.push("/auth/signin"); },
     refresh: async () => { const d = await accountApi("/session"); setUser(d.profile); return d.profile; },

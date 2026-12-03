@@ -52,7 +52,8 @@ async function lookup(idToken) {
   const u = d.users?.[0];
   if (!u) throw Object.assign(new Error("Session expired."), { status: 401, fatal: true });
   return { uid: u.localId, email: u.email, emailVerified: !!u.emailVerified, displayName: u.displayName || "",
-    createdAt: u.createdAt ? new Date(Number(u.createdAt)).toISOString() : null };
+    createdAt: u.createdAt ? new Date(Number(u.createdAt)).toISOString() : null,
+    providers: (u.providerUserInfo || []).map((p) => p.providerId) };
 }
 async function refresh(refreshToken) {
   const d = await call(`${TOKEN_BASE()}/v1/token?key=${KEY()}`, {
@@ -91,5 +92,15 @@ async function mergeUserDoc(idToken, uid, data) {        // string fields only (
   if (!r.ok) throw Object.assign(new Error("Could not save profile."), { status: 503 });
 }
 
-module.exports = { signIn, signUp, sendVerifyEmail, sendVerifyAndChangeEmail, sendPasswordReset, resetPassword, applyOobCode,
+// Social sign-in: the browser obtained Firebase tokens from a provider popup. Trust nothing: Google validates the
+// ID token (lookup) and the refresh token must belong to the same uid, otherwise the session is refused.
+async function verifySocial(idToken, refreshToken) {
+  const u = await lookup(idToken);
+  const r = await call(`${TOKEN_BASE()}/v1/token?key=${KEY()}`, { method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken }) });
+  if (r.user_id !== u.uid) throw Object.assign(new Error("Invalid sign-in."), { status: 400, code: "bad_request" });
+  return { uid: u.uid, email: u.email, idToken: r.id_token, refreshToken: r.refresh_token, idExpiresAt: Date.now() + Number(r.expires_in || 3600) * 1000, user: u };
+}
+
+module.exports = { verifySocial, signIn, signUp, sendVerifyEmail, sendVerifyAndChangeEmail, sendPasswordReset, resetPassword, applyOobCode,
   setDisplayName, setPassword, lookup, refresh, getUserDoc, mergeUserDoc };

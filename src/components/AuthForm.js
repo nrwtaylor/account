@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Alert, Box, Button, CircularProgress, Link as MuiLink, TextField, Typography } from "@mui/material";
 import Link from "next/link";
 import { useAuth } from "util/auth";
+import AuthSocial from "components/AuthSocial";
 
 const titles = { signin: "Sign in", signup: "Create account", forgotpass: "Reset password" };
 
@@ -27,6 +28,7 @@ export default function AuthForm({ type, onDone, query = "" }) {
       <Typography variant="h5" component="h1" sx={{ mb: 2 }}>{titles[type]}</Typography>
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       {sent && <Alert severity="success" sx={{ mb: 2 }}>If an account exists for that address, a reset link is on its way.</Alert>}
+      {type !== "forgotpass" && <AuthSocial onAuth={(p) => onDone?.(p)} onError={setError} />}
       {type === "signup" && <TextField label="Name" value={f.name} onChange={set("name")} fullWidth margin="normal" autoComplete="name" />}
       <TextField label="Email" type="email" value={f.email} onChange={set("email")} fullWidth margin="normal" required autoComplete="email" />
       {type !== "forgotpass" && <TextField label="Password" type="password" value={f.password} onChange={set("password")} fullWidth margin="normal" required

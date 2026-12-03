@@ -14,6 +14,12 @@ billing, API key, and `/sso` for other apps.
 stripe-create-checkout-session,stripe-create-billing-session,getSubscriberApiKey,resetSubscriberApiKey}`
 (see `src/util/greywolf.js`).
 
+## Social sign-in
+Like subscription-site: set `NEXT_PUBLIC_AUTH_PROVIDERS=google,facebook,twitter,github` (the enabled buttons) and the
+`NEXT_PUBLIC_FIREBASE_*` web config; enable each provider in the Firebase console and add your domain to its authorized
+domains. The Firebase SDK is used only for the popup, with in-memory persistence, and is signed out immediately; its
+tokens go to `/api/session/social`, which verifies them with Google and stores them in Redis like any other session.
+
 ## Session rules
 No cookies, no localStorage/sessionStorage/IndexedDB. The handle (256-bit random, not a JWT) lives in JS memory; a
 full page reload signs out. Redis stores only a SHA-256 of the handle. A Firebase ID token is fetched from
@@ -22,7 +28,7 @@ full page reload signs out. Redis stores only a SHA-256 of the handle. A Firebas
 ## Run
 ```
 cp .env.example .env.local   # fill in
-npm install && npm run build && npm start      # port 3100, Redis 6.2+ required
+npm install && npm run build && npm start      # port 3100 (set in package.json, deploy/ecosystem.config.cjs and Nginx), Redis 6.2+ required
 npm test                                       # unit tests + end-to-end (needs redis-server + a prior build)
 ```
 Deploy: `deploy/nginx-account.conf`, `deploy/ecosystem.config.cjs`. Other apps: `docs/INTEGRATION.md`.

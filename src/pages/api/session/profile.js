@@ -18,6 +18,7 @@ export default route(["PATCH"], async (req, res) => {
     await fb.mergeUserDoc(session.idToken, session.uid, { name: n });
     await fb.setDisplayName(session.idToken, n).catch(() => {});
   } else if (newPassword !== undefined || newEmail !== undefined) {
+    if (!(await fb.lookup(session.idToken)).providers.includes("password")) throw bad("This account signs in with a social provider and has no password.");
     if (typeof currentPassword !== "string" || !currentPassword) throw bad("Enter your current password.");
     await limit(req, "reauth", session.uid, 10, 900);
     const fresh = await fb.signIn(session.email, currentPassword);

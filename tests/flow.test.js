@@ -28,11 +28,11 @@ const fake = http.createServer((req, res) => {
       if (req.method === "GET") return docs.has(uid) ? send(200, { fields: docs.get(uid) }) : send(404, {});
       docs.set(uid, { ...(docs.get(uid) || {}), ...JSON.parse(raw).fields }); return send(200, {});
     }
-    if (url.pathname === "/v1/token") { const u = [...users.values()].find((x) => `rt-${x.uid}` === new URLSearchParams(raw).get("refresh_token")); return u ? send(200, { id_token: issue(u).idToken, refresh_token: `rt-${u.uid}`, expires_in: "3600" }) : fail("INVALID_REFRESH_TOKEN"); }
+    if (url.pathname === "/v1/token") { const u = [...users.values()].find((x) => `rt-${x.uid}` === new URLSearchParams(raw).get("refresh_token")); return u ? send(200, { id_token: issue(u).idToken, refresh_token: `rt-${u.uid}`, expires_in: "3600", user_id: u.uid }) : fail("INVALID_REFRESH_TOKEN"); }
     const m = url.pathname.split(":")[1]; const b = raw ? JSON.parse(raw) : {};
     if (m === "signUp") { if (users.has(b.email)) return fail("EMAIL_EXISTS"); const u = { uid: `u${users.size + 1}`, email: b.email, password: b.password, verified: false }; users.set(b.email, u); return send(200, issue(u)); }
     if (m === "signInWithPassword") { const u = users.get(b.email); return u && u.password === b.password ? send(200, issue(u)) : fail("INVALID_LOGIN_CREDENTIALS"); }
-    if (m === "lookup") { const u = byToken.get(b.idToken); return u ? send(200, { users: [{ localId: u.uid, email: u.email, emailVerified: u.verified, createdAt: "1700000000000" }] }) : fail("INVALID_ID_TOKEN"); }
+    if (m === "lookup") { const u = byToken.get(b.idToken); return u ? send(200, { users: [{ localId: u.uid, email: u.email, emailVerified: u.verified, createdAt: "1700000000000", providerUserInfo: (u.providers || ["password"]).map((providerId) => ({ providerId })) }] }) : fail("INVALID_ID_TOKEN"); }
     if (m === "update") { const u = byToken.get(b.idToken); if (u && b.password) u.password = b.password; return send(200, u ? issue(u) : {}); }
     if (m === "sendOobCode") return send(200, {});
     return fail("UNKNOWN");
@@ -128,4 +128,24 @@ test("SSO: registration, verified email, single-use code, binding", { skip }, as
   const c2 = new URL((await authorize({ applicationId: "app1", redirectUri: CB })).body.redirectUrl).searchParams.get("code");
   assert.equal((await ex({ code: c2, applicationId: "app1", redirectUri: "https://evil.com/cb" })).status, 400);  // wrong callback
   assert.equal((await ex({ code: c2, applicationId: "app1", redirectUri: CB })).status, 400);             // and it was consumed anyway
+});
+
+test("social sign-in: popup tokens become a session; forged or mismatched tokens are refused", { skip }, async () => {
+  const g = { uid: "g1", email: "g@x.co", verified: true, providers: ["google.com"] };
+  users.set(g.email, g);
+  const t = issue(g);
+  const ok = await call("/api/session/social", { method: "POST", body: { idToken: t.idToken, refreshToken: t.refreshToken } });
+  assert.equal(ok.status, 200);
+  assert.match(ok.body.handle, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(ok.body.profile.hasPassword, false);
+  assert.equal((await call("/api/session", { handle: ok.body.handle })).body.profile.uid, "g1");
+  // someone else's refresh token with my id token
+  const other = users.get("a@b.co");
+  assert.equal((await call("/api/session/social", { method: "POST", body: { idToken: t.idToken, refreshToken: `rt-${other.uid}` } })).status, 400);
+  // forged id token
+  assert.equal((await call("/api/session/social", { method: "POST", body: { idToken: "forged", refreshToken: t.refreshToken } })).status, 400);
+  assert.equal((await call("/api/session/social", { method: "POST", body: {} })).status, 400);
+  // no password to change on a social-only account
+  const pw = await call("/api/session/profile", { method: "PATCH", handle: ok.body.handle, body: { currentPassword: "x", newPassword: "newpass1" } });
+  assert.equal(pw.status, 400);
 });

@@ -3,7 +3,7 @@ const fb = require("./firebase");
 async function loadProfile(session) {
   const [u, doc] = await Promise.all([fb.lookup(session.idToken), fb.getUserDoc(session.idToken, session.uid)]);
   return {
-    uid: u.uid, email: u.email, emailVerified: u.emailVerified, createdAt: u.createdAt,
+    uid: u.uid, email: u.email, providers: u.providers, hasPassword: u.providers.includes("password"), emailVerified: u.emailVerified, createdAt: u.createdAt,
     name: doc.name || u.displayName || "",
     stripeCustomerId: doc.stripeCustomerId || null,
     stripeSubscriptionId: doc.stripeSubscriptionId || null,
