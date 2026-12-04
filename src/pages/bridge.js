@@ -11,7 +11,8 @@ export default function Bridge() {
     if (window.parent === window) return;                 // not framed: do nothing
     const origin = window.location.origin;
     const post = (m) => window.parent.postMessage(m, origin);
-    let unsub, listener, alive = true, current = null;
+    let unsub, listener, alive = true, current;
+
     getFirebase().then(({ A, auth }) => {
       if (!alive) return;
       listener = createBridgeHandler({
