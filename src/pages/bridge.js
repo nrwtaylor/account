@@ -22,6 +22,15 @@ export default function Bridge() {
       });
       window.addEventListener("message", listener);
       unsub = A.onAuthStateChanged(auth, (u) => { current = toBridgeUser(u); post(authMessage(current)); });
+/*
+unsub = A.onAuthStateChanged(auth, (u) => {
+  current = toBridgeUser(u);
+  console.log("[bridge]", Math.round(performance.now()),
+    "firebase:", u ? u.uid : null, "bridge:", current === undefined ? "undefined" : current ? "user" : "null");
+  post(authMessage(current));
+});
+*/
+
     });
     return () => { alive = false; unsub?.(); if (listener) window.removeEventListener("message", listener); };
   }, []);
