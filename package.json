@@ -1,6 +1,6 @@
 {
   "name": "account",
-  "version": "3.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Standalone account front end: Firebase login (SDK persistence, like subscription-site) plus a same-origin bridge for other apps.",
   "scripts": {
