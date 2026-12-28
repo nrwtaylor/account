@@ -1,6 +1,6 @@
 # Account
 
-Standalone account front end extracted from `subscription-site`. **No backend, no Redis, no server secrets.**
+**No backend, no Redis, no server secrets.**
 
 - **Login:** the Firebase SDK, used exactly as in subscription-site (default persistence: restored on reload, tokens
   refreshed silently, cleared on sign-out). Email/password, Google/Facebook/Twitter/GitHub via
@@ -15,12 +15,10 @@ Standalone account front end extracted from `subscription-site`. **No backend, n
 
 ## Install
 The bridge page imports its message handler from the `account-client` repo, so Account depends on it like every other app.
-In `package.json` replace `YOUR_GITHUB_USER` in the `account-client` dependency, then `npm install` (needs git + github.com access).
-To work on both at once: `npm install ../account-client` (a local link), and switch back before committing.
+`npm install` (needs git + github.com access).
 
 ## Run
 ```
-cp .env.example .env.local    # fill in (all NEXT_PUBLIC_*; rebuild after any change)
 npm install && npm run build && npm start      # port 3100 (set in package.json / deploy/ecosystem.config.cjs / Nginx)
 npm test                                       # run `npm run build` first (header tests boot the build)
 ```
@@ -31,4 +29,3 @@ Firebase authorized domains. Other apps: see the `account-client` repo.
 - Firebase tokens live in browser storage managed by the SDK (same exposure as subscription-site today). An XSS bug in any
   app on the domain could ask the bridge for a token; use a strict CSP in each app.
 - Only `/bridge` can be framed, and only by the same origin; every other page is `frame-ancestors 'none'`.
-- Not included from subscription-site: referrals, invites, coupons, and the product/dashboard pages.
